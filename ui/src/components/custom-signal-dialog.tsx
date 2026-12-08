@@ -36,6 +36,7 @@ import type {
   TestCustomSignalResponse,
 } from "@/gen/v1/signals_pb"
 import { signalClient } from "@/lib/connect"
+import { signalsQueryKey } from "@/lib/queries"
 import { errorMessage } from "@/lib/error"
 import { formatTime } from "@/lib/format"
 
@@ -395,7 +396,7 @@ function CustomSignalForm({
       setFormError(null)
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["signals"] })
+      await queryClient.invalidateQueries({ queryKey: [...signalsQueryKey()] })
       onClose()
     },
     onError: (err) => {

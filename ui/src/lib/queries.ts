@@ -217,22 +217,39 @@ export type SignalEventsFilters = {
   unseenOnly?: boolean
   traceId?: string
   sinceMs?: bigint
+  untilMs?: bigint
+}
+
+export function signalsQueryKey() {
+  return [getActiveProjectId() ?? "", "signals"] as const
 }
 
 export function signalEventsQuery(filters: SignalEventsFilters) {
   return infiniteQueryOptions({
-    queryKey: scopedKey("signals", "events", filters),
-    queryFn: ({ pageParam }) =>
-      signalClient.listSignalEvents({
-        pageSize: 50,
-        pageToken: pageParam,
-        serviceName: filters.serviceName ?? "",
-        signalType: filters.signalType ?? "",
-        severity: filters.severity ?? "",
-        unseenOnly: filters.unseenOnly ?? false,
-        traceId: filters.traceId ?? "",
-        sinceMs: filters.sinceMs,
-      }),
+    queryKey: scopedKey("signals", "events", {
+      ...filters,
+      sinceMs: filters.sinceMs?.toString(),
+      untilMs: filters.untilMs?.toString(),
+    }),
+    queryFn: async ({ pageParam }) => {
+      let pageToken = pageParam as string
+      while (true) {
+        const page = await signalClient.listSignalEvents({
+          pageSize: 50,
+          pageToken,
+          serviceName: filters.serviceName ?? "",
+          signalType: filters.signalType ?? "",
+          severity: filters.severity ?? "",
+          unseenOnly: filters.unseenOnly ?? false,
+          traceId: filters.traceId ?? "",
+          sinceMs: filters.sinceMs,
+        })
+        if (filters.untilMs === undefined) return page
+        const events = page.events.filter((event) => event.occurredAtMs < filters.untilMs!)
+        if (events.length > 0 || !page.nextPageToken) return { ...page, events }
+        pageToken = page.nextPageToken
+      }
+    },
     initialPageParam: "",
     getNextPageParam: (page) => page.nextPageToken || undefined,
     structuralSharing: false,

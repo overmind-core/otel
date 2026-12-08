@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/sheet"
 import type { SignalCatalogItem } from "@/gen/v1/signals_pb"
 import { signalClient } from "@/lib/connect"
+import { signalsQueryKey } from "@/lib/queries"
 import { structJson } from "@/lib/format"
 
 const CATEGORY_ORDER = [
@@ -44,7 +45,7 @@ export function SignalChecksSheet({
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
 
   async function invalidateSignals() {
-    await queryClient.invalidateQueries({ queryKey: ["signals"] })
+    await queryClient.invalidateQueries({ queryKey: [...signalsQueryKey()] })
   }
 
   const toggleRuleMutation = useMutation({

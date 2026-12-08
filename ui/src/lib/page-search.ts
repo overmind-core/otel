@@ -2,6 +2,8 @@ import type { MetricsAggregation, MetricsRange } from "@/lib/queries"
 import type { Range } from "@/lib/search"
 
 const signalDays = [7, 14, 30, 90] as const
+const eventSorts = ["event", "signal", "severity", "occurred"] as const
+const sortDirections = ["asc", "desc"] as const
 const logSeverities = ["0", "5", "9", "13", "17", "21"] as const
 const edgeModes = ["all", "flow", "hierarchy"] as const
 const graphTabs = ["paths", "context"] as const
@@ -12,6 +14,8 @@ const metricRanges = ["1h", "6h", "24h", "7d", "30d", "all"] as const
 const logRanges = ["15m", "1h", "24h", "7d", "all"] as const
 
 export type SignalDays = (typeof signalDays)[number]
+export type EventSort = (typeof eventSorts)[number]
+export type SortDirection = (typeof sortDirections)[number]
 export type LogSeverity = (typeof logSeverities)[number]
 export type GraphEdges = (typeof edgeModes)[number]
 export type GraphTab = (typeof graphTabs)[number]
@@ -24,6 +28,11 @@ export type SignalsSearch = {
   unseen?: boolean
   days?: SignalDays
   event?: string
+  signalStart?: string
+  signalEnd?: string
+  eventSort?: EventSort
+  eventDirection?: SortDirection
+  call?: string
 }
 
 export type GraphSearch = {
@@ -63,6 +72,11 @@ export function parseSignalsSearch(search: Record<string, unknown>): SignalsSear
     unseen,
     days: oneOfNumber(search.days, signalDays),
     event: text(search.event),
+    signalStart: isoDate(search.signalStart),
+    signalEnd: isoDate(search.signalEnd),
+    eventSort: oneOf(search.eventSort, eventSorts),
+    eventDirection: oneOf(search.eventDirection, sortDirections),
+    call: text(search.call),
   }
 }
 
@@ -103,6 +117,10 @@ export function parseMetricsSearch(search: Record<string, unknown>): MetricsSear
 
 function text(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined
+}
+
+function isoDate(value: unknown): string | undefined {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined
 }
 
 function flag(value: unknown): boolean | undefined {
