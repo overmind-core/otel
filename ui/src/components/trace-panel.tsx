@@ -92,7 +92,7 @@ export function TracePanel({ traceId }: { traceId: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2">
+      <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2 pr-14">
         <h1 className="min-w-0 truncate text-sm font-medium text-foreground">{root?.name ?? "Trace"}</h1>
         <p className="truncate font-mono text-[11px] text-muted-foreground">{summary.join("  ·  ")}</p>
       </div>

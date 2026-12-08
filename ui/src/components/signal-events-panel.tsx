@@ -17,6 +17,7 @@ import {
 import type { SignalEvent, SignalEvidence } from "@/gen/v1/signals_pb"
 import { errorMessage } from "@/lib/error"
 import { formatCost, formatDuration, formatTokens, structJson } from "@/lib/format"
+import { useRovingRows } from "@/lib/roving-rows"
 import type { SignalsSearch } from "@/lib/page-search"
 import { signalEventsQuery, signalInsightsQuery, traceQuery } from "@/lib/queries"
 
@@ -131,6 +132,7 @@ export function SignalEventsPanel({
     [loadedEvents, sortKey, direction, titleByType],
   )
   const pageEvents = events.slice((page - 1) * pageSize, page * pageSize)
+  const { bodyRef, bindRow } = useRovingRows(pageEvents.length, pageEvents.map((event) => event.id).join("\n"))
   const requestedEvent = events.find((event) => event.id === selectedId)
   const selectedEvent = pageEvents.find((event) => event.id === selectedId) ?? pageEvents[0]
   useEffect(() => {
@@ -207,7 +209,7 @@ export function SignalEventsPanel({
           >
             <div className={cn("flex min-h-0 flex-col", selectedEvent ? "flex-1" : "h-[26rem]")} ref={tableContainer}>
               <div className="min-h-0 flex-1 overflow-auto">
-                <Table>
+                <Table role="grid">
                   <TableHeader>
                     <TableRow>
                       {COLUMNS.map((column) => (
@@ -226,16 +228,20 @@ export function SignalEventsPanel({
                       ))}
                     </TableRow>
                   </TableHeader>
-                  <TableBody>
-                    {pageEvents.map((event) => {
+                  <TableBody ref={bodyRef}>
+                    {pageEvents.map((event, index) => {
                       const active = event.id === selectedEvent?.id
                       const unseen = event.seenAtMs === undefined
                       return (
                         <TableRow
                           aria-current={active ? "true" : undefined}
-                          className={cn("cursor-pointer", active && "bg-wash-raised")}
+                          className={cn(
+                            "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset",
+                            active && "bg-wash-raised",
+                          )}
                           key={event.id}
                           onClick={() => setSelectedId(event.id)}
+                          {...bindRow(index, () => setSelectedId(event.id))}
                         >
                           <TableCell className="max-w-80 whitespace-normal">
                             <div className="flex items-start gap-2">

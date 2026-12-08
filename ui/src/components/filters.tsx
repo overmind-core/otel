@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react"
+import { useQuery, useIsFetching, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
-import { useQuery } from "@tanstack/react-query"
-import { SlidersHorizontalIcon, XIcon } from "lucide-react"
+import { CalendarIcon, RefreshCwIcon, SlidersHorizontalIcon, XIcon } from "lucide-react"
+
+import { getActiveProjectId } from "@/lib/controlplane"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,13 +17,13 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { modelsQuery, servicesQuery } from "@/lib/queries"
-import type { CostFloor, DurationFloor, Order, Range, StatusFilter, TokenFloor, TracesSearch } from "@/lib/search"
+import type { CostFloor, DurationFloor, Range, StatusFilter, TokenFloor, TracesSearch } from "@/lib/search"
 
 const ranges: { value: Range; label: string }[] = [
-  { value: "15m", label: "15 minutes" },
-  { value: "1h", label: "1 hour" },
-  { value: "24h", label: "24 hours" },
-  { value: "7d", label: "7 days" },
+  { value: "15m", label: "Last 15 min" },
+  { value: "1h", label: "Last 1 hour" },
+  { value: "24h", label: "Last 24 hours" },
+  { value: "7d", label: "Last 7 days" },
   { value: "all", label: "All time" },
 ]
 
@@ -55,23 +57,16 @@ const tokenFloors: { value: TokenFloor; label: string }[] = [
   { value: "64k", label: "≥ 64k tokens" },
 ]
 
-const orders: { value: Order; label: string }[] = [
-  { value: "start", label: "Start time" },
-  { value: "duration", label: "Duration" },
-  { value: "name", label: "Name" },
-  { value: "status", label: "Status" },
-  { value: "service", label: "Service" },
-  { value: "tokens", label: "Tokens" },
-  { value: "cost", label: "Cost" },
-  { value: "model", label: "Model" },
-]
-
 export function Filters() {
   const search = useSearch({ from: "/$projectId/traces" })
   const navigate = useNavigate({ from: "/$projectId/traces" })
   const services = useQuery(servicesQuery())
   const models = useQuery(modelsQuery())
+  const queryClient = useQueryClient()
+  const refreshing = useIsFetching({ queryKey: [getActiveProjectId() ?? "", "traces"] }) > 0
   const [query, setQuery] = useState(search.q ?? "")
+  const [rangeOpen, setRangeOpen] = useState(false)
+  const range = search.range ?? "24h"
 
   useEffect(() => {
     setQuery(search.q ?? "")
@@ -110,39 +105,54 @@ export function Filters() {
   const active = chips(search)
 
   return (
-    <div className="grid gap-2 border-b border-border/70 bg-card px-4 py-2.5">
-      <div className="flex items-center gap-2">
-        <Field label="Span name" className="min-w-40 flex-1">
+    <div className="grid gap-3 border-b border-border/70 bg-card px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Popover onOpenChange={setRangeOpen} open={rangeOpen}>
+          <PopoverTrigger asChild>
+            <Button aria-label="Change trace time range" type="button" variant="secondary">
+              <CalendarIcon />
+              {labelOf(ranges, range)}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-80 p-3">
+            <p className="text-xs font-medium text-muted-foreground">Presets</p>
+            <div className="mt-1.5 grid grid-cols-2 gap-1">
+              {ranges.map((option) => (
+                <button
+                  className={`rounded-md border px-2 py-1 text-left text-xs transition-colors ${
+                    range === option.value
+                      ? "border-primary/50 bg-primary/10 text-primary"
+                      : "border-border bg-wash-subtle hover:bg-wash-raised"
+                  }`}
+                  key={option.value}
+                  onClick={() => {
+                    update({ range: option.value === "24h" ? undefined : option.value })
+                    setRangeOpen(false)
+                  }}
+                  type="button"
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+        <Field label="Search traces" className="min-w-56 flex-1">
           <Input
-            value={query}
-            placeholder="Filter by name"
+            aria-label="Search traces"
             onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search traces…"
+            value={query}
           />
         </Field>
-        <Field label="Time" className="w-32 shrink-0">
+        <Field label="Status" className="w-36 shrink-0">
           <Choice
-            value={search.range ?? "24h"}
-            placeholder="24 hours"
-            onChange={(value) => update({ range: value === "24h" ? undefined : (value as Range) })}
-            options={ranges}
+            onChange={(value) => update({ status: value === "any" ? undefined : (value as StatusFilter) })}
+            options={statuses}
+            placeholder="Any status"
+            value={search.status ?? "any"}
           />
         </Field>
-        <Field label="Sort" className="hidden w-36 shrink-0 sm:grid">
-          <Choice
-            value={search.order ?? "start"}
-            placeholder="Start time"
-            onChange={(value) => update({ order: value === "start" ? undefined : (value as Order) })}
-            options={orders}
-          />
-        </Field>
-        <Button
-          type="button"
-          variant="secondary"
-          className="hidden sm:inline-flex"
-          onClick={() => update({ asc: search.asc ? undefined : true })}
-        >
-          {search.asc ? "Asc" : "Desc"}
-        </Button>
         <Popover>
           <PopoverTrigger asChild>
             <Button type="button" variant={active.length > 0 ? "default" : "secondary"}>
@@ -224,8 +234,16 @@ export function Filters() {
           </PopoverContent>
         </Popover>
         <Button
+          aria-label="Refresh traces"
+          disabled={refreshing}
+          onClick={() => void queryClient.invalidateQueries({ queryKey: [getActiveProjectId() ?? "", "traces"] })}
+          size="icon"
           type="button"
-          variant="outline"
+          variant="secondary"
+        >
+          <RefreshCwIcon className={refreshing ? "animate-spin" : undefined} />
+        </Button>
+        <Button
           disabled={!filtering}
           onClick={() =>
             void navigate({
@@ -233,23 +251,29 @@ export function Filters() {
               replace: true,
             })
           }
+          type="button"
+          variant="outline"
         >
-          Reset
+          Clear
         </Button>
       </div>
       {active.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {active.map((chip) => (
-            <button
+            <span
+              className="chip-label inline-flex h-7 max-w-full items-center gap-1.5 rounded-sm border border-primary/40 bg-primary/5 px-2.5 text-xs whitespace-nowrap text-primary"
               key={chip.key}
-              type="button"
-              className="chip-label inline-flex items-center gap-1 rounded-sm border border-muted-foreground/50 bg-wash-raised px-2 py-1 text-xs text-foreground transition-colors duration-150 hover:bg-control"
-              onClick={() => update(cleared(chip.key))}
             >
-              {chip.label}
-              <XIcon className="size-3 text-muted-foreground" />
-              <span className="sr-only">Remove {chip.label}</span>
-            </button>
+              <span className="truncate">{chip.label}</span>
+              <button
+                aria-label={`Remove filter ${chip.label}`}
+                className="-mr-1 shrink-0 rounded-sm p-0.5 hover:bg-primary/20"
+                onClick={() => update(cleared(chip.key))}
+                type="button"
+              >
+                <XIcon className="size-3" />
+              </button>
+            </span>
           ))}
         </div>
       ) : null}

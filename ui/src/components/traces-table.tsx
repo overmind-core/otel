@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table"
 import type { SpanRow } from "@/gen/v1/trace_pb"
 import { formatCost, formatDuration, formatTime, formatTokens, percent } from "@/lib/format"
+import { useRovingRows } from "@/lib/roving-rows"
 import type { Order } from "@/lib/search"
 
 const features = tableFeatures({})
@@ -44,31 +45,14 @@ export function TracesTable({
   const columns = useMemo(
     () =>
       columnHelper.columns([
-        columnHelper.accessor((row) => row.span?.startTimeNs ?? 0n, {
-          id: "start",
-          header: () => (
-            <SortLabel label="Time" active={order === "start"} ascending={ascending} onClick={() => onSort("start")} />
-          ),
-          cell: (info) => <span className="text-muted-foreground">{formatTime(info.getValue())}</span>,
-        }),
         columnHelper.accessor((row) => row.span?.name ?? "", {
           id: "name",
           header: () => (
             <SortLabel label="Name" active={order === "name"} ascending={ascending} onClick={() => onSort("name")} />
           ),
-          cell: (info) => <span className="font-medium text-foreground">{info.getValue()}</span>,
-        }),
-        columnHelper.accessor((row) => row.span?.serviceName ?? "", {
-          id: "service",
-          header: () => (
-            <SortLabel
-              label="Service"
-              active={order === "service"}
-              ascending={ascending}
-              onClick={() => onSort("service")}
-            />
+          cell: (info) => (
+            <span className="block max-w-72 truncate font-medium text-foreground">{info.getValue() || "—"}</span>
           ),
-          cell: (info) => info.getValue() || "—",
         }),
         columnHelper.accessor((row) => row.span?.durationNs ?? 0n, {
           id: "duration",
@@ -107,6 +91,38 @@ export function TracesTable({
           ),
           cell: (info) => <StatusBadge code={info.getValue()} />,
         }),
+        columnHelper.accessor((row) => row.span?.serviceName ?? "", {
+          id: "service",
+          header: () => (
+            <SortLabel
+              label="Service"
+              active={order === "service"}
+              ascending={ascending}
+              onClick={() => onSort("service")}
+            />
+          ),
+          cell: (info) => <span className="text-muted-foreground">{info.getValue() || "—"}</span>,
+        }),
+        columnHelper.accessor((row) => row.span?.traceId ?? "", {
+          id: "trace",
+          header: "Trace ID",
+          cell: (info) => {
+            const id = info.getValue()
+            const display = id.length > 16 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id
+            return (
+              <span className="font-mono text-xs text-muted-foreground" title={id}>
+                {display || "—"}
+              </span>
+            )
+          },
+        }),
+        columnHelper.accessor((row) => row.span?.startTimeNs ?? 0n, {
+          id: "start",
+          header: () => (
+            <SortLabel label="Time" active={order === "start"} ascending={ascending} onClick={() => onSort("start")} />
+          ),
+          cell: (info) => <span className="text-sm text-muted-foreground tabular-nums">{formatTime(info.getValue())}</span>,
+        }),
         columnHelper.accessor((row) => row.usage?.model ?? "", {
           id: "model",
           header: () => (
@@ -144,8 +160,13 @@ export function TracesTable({
     getRowId: (row, index) => row.span?.spanId || String(index),
   })
 
+  const { bodyRef, bindRow } = useRovingRows(
+    rows.length,
+    rows.map((row) => row.span?.traceId ?? "").join("\n"),
+  )
+
   return (
-    <Table>
+    <Table data-keyboard="traces" role="grid">
       <TableHeader>
         {table.getHeaderGroups().map((group) => (
           <TableRow key={group.id}>
@@ -157,18 +178,23 @@ export function TracesTable({
           </TableRow>
         ))}
       </TableHeader>
-      <TableBody>
-        {table.getRowModel().rows.map((row) => {
+      <TableBody ref={bodyRef}>
+        {table.getRowModel().rows.map((row, index) => {
           const traceId = row.original.span?.traceId
           const selected = traceId !== undefined && traceId === selectedId
           return (
             <TableRow
               key={row.id}
+              aria-current={selected ? "true" : undefined}
               data-state={selected ? "selected" : undefined}
-              className="cursor-pointer"
+              data-trace-id={traceId}
+              className="cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
               onClick={() => {
                 if (traceId) onOpen(traceId)
               }}
+              {...bindRow(index, () => {
+                if (traceId) onOpen(traceId)
+              })}
             >
               {row.getAllCells().map((cell) => (
                 <TableCell key={cell.id}>
@@ -198,7 +224,10 @@ function SortLabel({
     <button
       type="button"
       className={`pixel-label transition-colors duration-150 hover:text-foreground ${active ? "text-foreground" : ""}`}
-      onClick={onClick}
+      onClick={(event) => {
+        event.stopPropagation()
+        onClick()
+      }}
     >
       {label}
       {active ? (ascending ? " ↑" : " ↓") : ""}
