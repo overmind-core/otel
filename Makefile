@@ -1,6 +1,6 @@
-.PHONY: proto rust test-backend rust-prod ui go test-rust test-go
+.PHONY: proto rust test-backend rust-prod ui test-rust
 
-# UI proxies API calls here. Dev Rust listens on 4318; prod Rust and Go listen on 8080.
+# UI proxies API calls here. Dev Rust listens on 4318; prod Rust listens on 8080.
 OTEL_URL ?= http://127.0.0.1:4318
 
 # Tuning matches fly.toml. Paths are local stand-ins for the Fly volume and image.
@@ -47,13 +47,6 @@ rust-prod:
 ui:
 	cd ui && OTEL_URL=$(OTEL_URL) bun run dev
 
-# Go server (0.0.0.0:8080). Point the UI at it with: make ui OTEL_URL=http://127.0.0.1:8080
-go:
-	cd pkg && go run ./server/cmd/server
-
 # Rust workspace.
 test-rust:
 	cargo test --workspace
-
-test-go:
-	cd pkg && go test ./...

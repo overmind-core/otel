@@ -21,7 +21,6 @@ use crate::{
 };
 
 // Pure ULID schema with ZERO foreign keys (referential checks live in ControlPlaneStore).
-// Kept byte-for-byte identical to pkg/controlplane/store.go.
 const SCHEMA: &str = "
 PRAGMA foreign_keys = OFF;
 

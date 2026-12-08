@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::model::{ControlPlaneError, Result};
 
-// Shared Argon2id parameters matched byte-for-byte by pkg/controlplane.
+// Argon2id parameters for password hashes (PHC string).
 const ARGON2_MEMORY_KIB: u32 = 19_456;
 const ARGON2_TIME_COST: u32 = 2;
 const ARGON2_PARALLELISM: u32 = 1;
@@ -25,7 +25,7 @@ fn argon2_instance() -> Result<Argon2<'static>> {
     Ok(Argon2::new(Algorithm::Argon2id, Version::V0x13, params))
 }
 
-/// Hashes a password into a standard PHC Argon2id string compatible with pkg/controlplane.
+/// Hashes a password into a standard PHC Argon2id string.
 pub fn hash_password(password: &str) -> Result<String> {
     if password.len() < 8 {
         return Err(ControlPlaneError::InvalidArgument(
