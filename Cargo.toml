@@ -9,5 +9,8 @@ members = [
 ]
 resolver = "2"
 
+[workspace.package]
+license = "MIT"
+
 [workspace.dependencies]   # shared version pinning
 serde = "1"
